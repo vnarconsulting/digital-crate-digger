@@ -181,7 +181,7 @@
       ${i.wholeSet ? '<p class="meta">You want every song in this one</p>' : ''}${dead(i)}</div>
     <div class="ctl">${editBtn(i)}</div>
     <div class="cues">${i.cues.map((c, n) => cueLink(i, c, n)).join('')}
-      ${i.tracklist ? `<a class="btn small" href="${esc(i.tracklist)}" target="_blank" rel="noopener">Open tracklist</a>`
+      ${Crate.findUrl(i.tracklist) ? `<a class="btn small" href="${esc(Crate.findUrl(i.tracklist))}" target="_blank" rel="noopener">Open tracklist</a>`
         : i.wholeSet || !i.cues.length ? `<a class="btn small" href="${esc(Crate.searchUrl('tracklists', i.title || i.artist + ' dj set'))}" target="_blank" rel="noopener">Search for a tracklist</a>` : ''}
       <button class="btn small" data-act="edit" data-id="${i.id}">${i.cues.length ? 'Name tracks' : 'Add times'}</button>
       <button class="btn small ${i.found ? 'dark' : ''}" data-act="found" data-id="${i.id}" aria-pressed="${!!i.found}">${i.found ? 'All found ✓' : 'Mark all found'}</button></div></article>`;
@@ -369,7 +369,7 @@
     readAdd(); if (!start) $('a-link').focus();
   }
   let A = {}, addTimer = 0;
-  const twinOf = () => { const l = A.link; const id = l && Crate.idFor(l.key), i = id && S.items.get(id); return i && !i.removed ? i : null; };
+  const twinOf = () => { const l = A.link; return (l && all().find(i => !inTab(i, 'wish') && (i.key === l.key || i.id === Crate.idFor(l.key)))) || null; };
   function readAdd() {
     const raw = $('a-link').value, l = Crate.parseLink(raw);
     const fresh = l && (!A.link || A.link.key !== l.key);
@@ -472,6 +472,14 @@
     const say = s => { if ($('file-state')) $('file-state').textContent = s; };
     try {
       const data = JSON.parse(await file.text()), items = Array.isArray(data.items) ? data.items : [];
+      const fixes = Array.isArray(data.fixes) ? data.fixes.filter(f => f && f.id && f.set) : [];
+      if (fixes.length) { // a repair file: corrects entries that are already in the sheet
+        say('Repairing');
+        await api('save', { patches: fixes.map(f => ({ id: f.id, set: f.set })) });
+        if (sheet.open) sheet.close();
+        S.deckKey = ''; await load();
+        return toast(`Repaired ${fixes.length} ${fixes.length === 1 ? 'entry' : 'entries'}`);
+      }
       if (!items.length || !items.every(i => i && i.id && i.key)) return say('That file is not a Digital Crate Digger list.');
       let added = 0;
       for (let n = 0; n < items.length; n += 200) { say(`Loading ${Math.min(n + 200, items.length)} of ${items.length}`); added += (await api('import', { items: items.slice(n, n + 200) })).added; }

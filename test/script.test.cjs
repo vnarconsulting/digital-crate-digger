@@ -69,3 +69,37 @@ test('previews a link before it is saved', () => {
   assert.deepEqual([p.title, p.artist, p.key], ['A Song', 'Someone', 'youtube:AAAAAAAAAAA']);
   assert.equal(g.ask('preview', { url: 'nothing' }).item, null);
 });
+
+test('a short link that only reaches a front page is kept as it is', () => {
+  const g = google(u => {
+    if (u.startsWith('https://spotify.link/')) return { code: 302, to: 'https://open.spotify.com/' };
+    if (u === 'https://open.spotify.com/') return { body: '<title>Spotify - Web Player</title>' };
+    return { code: 404 };
+  });
+  g.box.setup();
+  const a = make('https://spotify.link/AAA', { artist: 'One' }), b = make('https://spotify.link/BBB', { artist: 'Two' });
+  const station = make('https://soundcloud.com/discover/sets/your-moods:1:2');
+  g.ask('import', { items: [a, b, station] });
+  assert.equal(g.ask('lookup').left, 0);
+  const got = g.ask('list').items;
+  assert.equal(got.length, 3, 'different links are never merged by way of a front page');
+  assert.deepEqual(got.map(i => i.link), ['https://spotify.link/AAA', 'https://spotify.link/BBB', 'https://soundcloud.com/discover/sets/your-moods:1:2']);
+  assert.deepEqual(got.map(i => i.lookup), ['none', 'none', 'none']);
+  assert.deepEqual(got.map(i => i.title), ['', '', '']);
+});
+
+test('a repair brings back an entry that was hidden by mistake', () => {
+  const g = google(() => null); g.box.setup();
+  const a = make('https://youtu.be/AAAAAAAAAAA', { artist: 'One' });
+  g.ask('import', { items: [a] });
+  g.ask('save', { patches: [{ id: a.id, set: { removed: true, link: 'https://wrong.example/' } }] });
+  assert.equal(g.ask('list').items.length, 0);
+  g.ask('save', { patches: [{ id: a.id, set: { removed: false, link: a.link } }] });
+  assert.deepEqual(g.ask('list').items.map(i => [i.artist, i.link]), [['One', a.link]]);
+});
+
+test('drops the wording YouTube adds to artist channels', () => {
+  const g = google(() => ({ body: { title: 'A Song', author_name: 'Someone - Topic' } })); g.box.setup();
+  g.ask('import', { items: [make('https://youtu.be/AAAAAAAAAAA')] });
+  assert.equal(g.ask('lookup').items[0].artist, 'Someone');
+});

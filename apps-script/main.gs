@@ -238,9 +238,12 @@ function lookUpAll_(items) {
   const short = items.filter(i => (Crate.parseLink(i.link) || {}).short);
   if (short.length) {
     fetchAll_(short.map(i => i.link), false).forEach((r, n) => {
-      const to = Crate.parseLink(r.to);
-      if (to && !to.short) Object.assign(short[n], { link: to.url, key: to.key, platform: to.platform, type: short[n].type || to.type });
+      const to = Crate.parseLink(r.to), item = short[n];
+      // Some short links send a server to the site's front page. Then keep the short link: it still opens on a phone.
+      if (to && !to.short && to.platform === item.platform) Object.assign(item, { link: to.url, key: to.key, type: item.type || to.type });
+      else item.lookup = r.code === 0 && item.lookup !== 'retry' ? 'retry' : 'none';
     });
+    items = items.filter(i => !(Crate.parseLink(i.link) || {}).short);
   }
   const pageNeeded = [];
   (items.length ? fetchAll_(items.map(infoUrl_)) : []).forEach((r, n) => {
@@ -257,13 +260,15 @@ function lookUpAll_(items) {
         title = title.replace(new RegExp(' by ' + info.author_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), '');
         artist = info.author_name;
       }
-      if (item.platform === 'youtube') artist = info.author_name || '';
+      if (item.platform === 'youtube') artist = Crate.text(info.author_name).replace(/ - Topic$/, '');
       if (item.platform !== 'youtube') item.cover = item.cover || info.thumbnail_url || '';
       apply_(item, title, artist);
       // Spotify's short answer leaves out the artist, so read it from the page when the sheet had none.
       if (item.platform === 'spotify' && !item.artist && /\/(album|track|prerelease)\//.test(item.link)) pageNeeded.push(item);
     } else if (r.code === 200 && !info) {
       usePage_(item, r.body, tries);
+    } else if (/soundcloud\.com\/discover\//.test(item.link)) {
+      item.lookup = 'none'; // a station made for one listener: it opens for them, but has no public title
     } else if (r.code === 404 || r.code === 410 || (r.code === 400 && item.platform === 'youtube')) {
       item.lookup = 'gone';
     } else if (r.code === 401 || r.code === 403) {
