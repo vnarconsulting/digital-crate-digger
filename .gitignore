@@ -1,0 +1,5 @@
+node_modules/
+# Personal lists never go in this repo
+starting-list*.json
+*-backup*.json
+rows.json

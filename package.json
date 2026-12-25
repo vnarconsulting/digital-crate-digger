@@ -1,0 +1,10 @@
+{
+  "name": "digital-crate-digger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tracks music to hear, tracks to identify, and unreleased music to find",
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "test": "node scripts/build.cjs --check && node --test test/*.test.cjs"
+  }
+}

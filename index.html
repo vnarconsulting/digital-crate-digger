@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Digital Crate Digger</title>
+<meta name="claude:search" content="A music listening tracker for a DJ. Browse a crate of DJ sets, albums, songs and playlists, filter by type, platform and genre, mark each one not started, in progress or finished, jump to timestamps in DJ sets to name tracks, and keep a wishlist of unreleased music. Looks like bright record sleeves on white with a yellow header.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffc42e">
+<meta name="description" content="Track the music you want to hear, the tracks you need to name, and the unreleased ones you are waiting for.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#list">Skip to the list</a>
+<header class="top">
+  <div class="wrap top-row">
+    <h1>Digital Crate Digger</h1>
+    <nav class="tabs" id="tabs" aria-label="Lists"></nav>
+    <form class="search" id="search-form" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <input id="search" type="search" placeholder="Search title, artist or genre" aria-label="Search" autocomplete="off" enterkeyhint="search">
+    </form>
+    <button class="btn dark add-top" data-act="add">Add music</button>
+    <button class="icon" data-act="settings" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
+    </button>
+  </div>
+  <div class="wrap" id="hero"></div>
+</header>
+<p class="sync" id="sync" role="status" hidden></p>
+<div class="wrap body">
+  <aside class="side" id="side" aria-label="Filters"></aside>
+  <main>
+    <div class="bar" id="bar"></div>
+    <div id="list" tabindex="-1"></div>
+    <div id="more" aria-hidden="true"></div>
+  </main>
+</div>
+<nav class="dock" id="dock" aria-label="Lists and add"></nav>
+<div class="back" id="back" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<script src="vendor/qrcode.js"></script>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
