@@ -26,6 +26,7 @@ Every request to the script needs a key that is kept in the script and on the ow
 | Setup steps | [docs/setup.md](docs/setup.md) |
 | The app | `index.html`, `app.css`, `app.js` |
 | Drawn sleeves for entries without a cover | `art.js` |
+| Finding an artist's Spotify page from a name, through [MusicBrainz](https://musicbrainz.org) | `artists.js` |
 | Rules for links, times, titles and genres, used by the app and the script | `core.js` |
 | Google script | `apps-script/main.gs`, built with `core.js` into `apps-script/Code.gs` |
 | One-time conversion of the old three tabs | `scripts/import-sheet.cjs` |

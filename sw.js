@@ -1,6 +1,6 @@
 /* Keeps a copy of the app so it opens without a connection. New versions are picked up on the next visit. */
-const CACHE = 'crate-v1';
-const FILES = ['./', 'index.html', 'app.css', 'app.js', 'art.js', 'core.js', 'vendor/qrcode.js', 'manifest.webmanifest', 'icons/icon-192.png', 'fonts/archivo-latin.woff2'];
+const CACHE = 'crate-v2';
+const FILES = ['./', 'index.html', 'app.css', 'app.js', 'art.js', 'artists.js', 'core.js', 'vendor/qrcode.js', 'manifest.webmanifest', 'icons/icon-192.png', 'fonts/archivo-latin.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

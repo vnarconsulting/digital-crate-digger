@@ -358,11 +358,11 @@
     A = { list: list || S.tab, link: null, info: null };
     openSheet('Add music', `<form class="dlg" style="padding:0" data-act="add-save">
       <div class="pickone" role="group" aria-label="Add to">${Object.keys(TABS).map(t => `<button type="button" data-act="add-list" data-v="${t}" aria-pressed="${A.list === t}">${TABS[t]}</button>`).join('')}</div>
-      <label>Link or name<textarea id="a-link" rows="2" placeholder="Paste a link, or type Artist - Title">${esc(start || '')}</textarea></label>
+      <label>Link or name<textarea id="a-link" rows="2" placeholder="Paste a link, or type an artist or Artist - Title">${esc(start || '')}</textarea></label>
       <div id="a-found"></div>
       <div id="a-times" ${A.list === 'shazam' ? '' : 'hidden'}><label>Times to name<input id="a-cues" placeholder="26:08, 1:17:00"><span class="hint">Leave empty if you want every song</span></label></div>
-      <label>Title<input id="a-title" placeholder="Filled in from the link"></label>
-      <label>Artist<input id="a-artist"></label>
+      <div id="a-fields"><label>Title<input id="a-title" placeholder="Filled in from the link"></label>
+      <label>Artist<input id="a-artist"></label></div>
       <div class="two" id="a-tags" ${A.list === 'wish' ? 'hidden' : ''}><label>Type<select id="a-type">${options(typeList(), '', 'No type yet')}</select></label>${genreField('a-genres', S.f.genre.filter(g => g !== 'none').slice(0, 1))}</div>
       <p class="err" id="a-err" role="alert" hidden></p>
       <button class="btn blue">Add to my crate</button></form>`);
@@ -374,6 +374,8 @@
     const raw = $('a-link').value, l = Crate.parseLink(raw);
     const fresh = l && (!A.link || A.link.key !== l.key);
     A.link = l; if (!l) A.info = null;
+    if (!l && A.list === 'listen' && Artists.looksLikeName(raw) && A.other !== Crate.text(raw)) return readArtist(Crate.text(raw));
+    leaveArtist();
     const twin = A.list !== 'wish' && twinOf();
     $('a-found').innerHTML = twin ? `<div class="found"><span class="cover">${cover(twin)}</span><div><strong>Already in your crate</strong><p>${esc(nameOf(twin))}, ${STATUS[twin.status].toLowerCase()}</p><button type="button" class="link" data-act="edit" data-id="${twin.id}">Open it</button></div></div>`
       : l ? `<div class="found"><span class="cover">${cover(Object.assign({ key: l.key, genres: [], title: $('a-title').value }, { platform: l.platform, link: l.url, cover: A.info && A.info.cover, artist: '' }))}</span><p id="a-state">${esc(platformNameOf(l))} link${PREVIEW ? '' : A.info ? ' ready to add' : ', looking up the title'}</p></div>` : '';
@@ -386,6 +388,64 @@
       clearTimeout(addTimer); addTimer = setTimeout(() => preview(l), 300);
     }
   }
+  /* Typing only a name, on the Listen list, means that artist's page on Spotify. */
+  const artistTwin = name => all().find(i => i.type === 'Artist' && !inTab(i, 'wish') && Crate.squash(i.title || i.artist) === Crate.squash(name));
+  const twinBox = i => `<div class="found"><span class="cover">${cover(i)}</span><div><strong>Already in your crate</strong><p>${esc(nameOf(i))}, ${STATUS[i.status].toLowerCase()}</p><button type="button" class="link" data-act="edit" data-id="${i.id}">Open it</button></div></div>`;
+  function leaveArtist() {
+    if (!A.artist) return;
+    A.artist = null; clearTimeout(addTimer); $('a-fields').hidden = false;
+    if ($('a-type').value === 'Artist') $('a-type').value = '';
+  }
+  function readArtist(name) {
+    if (A.artist && A.artist.name === name) return;
+    const mine = A.artist = { name, matches: [], pick: 0, state: 'looking' };
+    $('a-type').value = 'Artist'; $('a-fields').hidden = true;
+    drawArtist(); clearTimeout(addTimer);
+    if (artistTwin(name)) return;
+    mine.done = new Promise(ok => {
+      mine.stop = ok;
+      addTimer = setTimeout(async () => {
+        const stale = () => A.artist !== mine || !sheet.open;
+        try {
+          await Artists.find(name, { stale, found: m => { mine.matches = m; if (!stale()) drawArtist(); } });
+          mine.state = 'done';
+        } catch (e) { mine.state = 'failed'; }
+        if (!stale()) drawArtist();
+        ok();
+      }, 700);
+    });
+  }
+  function drawArtist() {
+    const a = A.artist, twin = artistTwin(a.name), n = a.matches.length;
+    const other = '<button type="button" class="link" data-act="not-artist">This is not an artist</button>';
+    const search = `<a class="btn small" href="${esc(Crate.searchUrl('spotify', a.name))}" target="_blank" rel="noopener">Search Spotify</a>`;
+    if (twin) { $('a-found').innerHTML = twinBox(twin) + other; return; }
+    if (!n) {
+      $('a-found').innerHTML = `<div class="found"><span class="cover">${cover({ key: a.name, platform: 'spotify', link: '', genres: [], artist: a.name })}</span><div>${a.state === 'looking' ? `<strong>Looking for ${esc(a.name)} on Spotify</strong>`
+        : `<strong>${a.state === 'failed' ? 'The artist lookup did not answer' : `No Spotify page on file for ${esc(a.name)}`}</strong><p>Open the artist in Spotify and share it to Crate Digger. Or add it now, and Play will search Spotify for the name.</p>${search}`}</div></div>${other}`;
+      return;
+    }
+    $('a-found').innerHTML = `<div class="lab"><span>${n > 1 ? 'More than one artist has this name. Which one?' : 'Artist on Spotify'}</span>${a.matches.map((m, x) => `<div class="artist-row"><button type="button" class="artist" data-act="pick-artist" data-n="${x}" aria-pressed="${x === a.pick}"><strong>${esc(m.name)}</strong>${m.about ? `<span>${esc(m.about)}</span>` : ''}</button><a class="btn small" href="${esc(m.url)}" target="_blank" rel="noopener" aria-label="Check ${esc(m.name)} on Spotify">Check</a></div>`).join('')}</div>${other}`;
+  }
+  async function saveArtist(btn) {
+    const a = A.artist, genres = Crate.normGenres($('a-genres').value);
+    if (!artistTwin(a.name) && a.state === 'looking' && !a.matches.length) {
+      btn.disabled = true; btn.textContent = 'Finding the artist';
+      await Promise.race([a.done, new Promise(ok => setTimeout(ok, 8000))]);
+      if (A.artist !== a || !sheet.open) return;
+    }
+    const m = a.matches[a.pick], l = m && Crate.parseLink(m.url), name = m ? m.name : a.name;
+    const twin = artistTwin(a.name) || all().find(i => l && i.key === l.key);
+    A.artist = null;
+    if (twin) { sheet.close(); editSheet(twin.id); return toast('Already in your crate'); }
+    const key = l ? l.key : 'text:artist ' + Crate.squash(name);
+    change(Crate.idFor(key), { key, lists: ['listen'], title: name, titleBy: 'user', artist: '', link: l ? l.url : '', platform: 'spotify', type: 'Artist', genres,
+      status: 'new', leftOff: 0, notes: '', cues: [], wholeSet: false, found: false, tracklist: '', cover: '', lookup: '', order: Date.now(), added: new Date().toISOString(), removed: false }, true);
+    S.tab = 'listen'; store.set('tab', S.tab); S.status.listen = 'all'; S.deckKey = '';
+    sheet.close(); draw(); toast(l ? `Added ${name}, linked to Spotify` : `Added ${name}. Play searches Spotify`);
+    if (l && !PREVIEW) setTimeout(() => flush().then(lookUp), 900);
+  }
+
   const platformNameOf = l => Crate.PLATFORMS[l.platform] || 'Web';
   async function preview(l) {
     if (PREVIEW || !S.cfg || twinOf()) return;
@@ -405,7 +465,8 @@
   }
   function readAddTwin() { const i = twinOf(); $('a-found').innerHTML = `<div class="found"><span class="cover">${cover(i)}</span><div><strong>Already in your crate</strong><p>${esc(nameOf(i))}</p><button type="button" class="link" data-act="edit" data-id="${i.id}">Open it</button></div></div>`; }
 
-  function saveAdd() {
+  function saveAdd(form) {
+    if (A.artist) return saveArtist(form.querySelector('.btn.blue'));
     const v = id => Crate.text($(id).value), l = A.link, info = A.info || {}, wish = A.list === 'wish';
     let title = v('a-title'), artist = v('a-artist');
     const fail = s => { $('a-err').textContent = s; $('a-err').hidden = false; };
@@ -418,6 +479,12 @@
       const m = Crate.merge(twin, { lists: [A.list], cues, wholeSet: A.list === 'shazam' && !cues.length && !twin.cues.length });
       change(twin.id, { lists: m.lists, cues: m.cues, wholeSet: m.wholeSet, found: A.list === 'shazam' ? false : !!twin.found });
       sheet.close(); draw(); return toast('Already in your crate. Updated it.');
+    }
+    // The page of an artist that was added by name earlier: give that entry the link.
+    const named = l && l.key.startsWith('spotify:artist/') && artistTwin(title || artist);
+    if (named && !named.link) {
+      change(named.id, { link: l.url, key: l.key, platform: 'spotify', lookup: '' });
+      sheet.close(); draw(); setTimeout(() => flush().then(lookUp), 900); return toast(`Linked ${nameOf(named)} to Spotify`);
     }
     const key = wish ? (title ? Crate.wishKey(title, artist) : 'wish:' + l.key) : l ? l.key : 'text:' + Crate.squash([artist, title].join(' '));
     const id = Crate.idFor(key), had = S.items.get(id);
@@ -520,6 +587,8 @@
     clear() { S.f = { type: [], platform: [], genre: [] }; S.q = ''; $('search').value = ''; S.status[S.tab] = 'all'; store.set('filters', S.f); if (sheet.open) sheet.close(); draw(); },
     found(d) { const i = S.items.get(d.id), now = !i.found; change(d.id, { found: now }); redraw(d.id); toast(now ? 'Marked all found' : 'Back on the list to find', () => { change(d.id, { found: !now }); redraw(d.id); }); },
     add() { addSheet(''); },
+    'pick-artist'(d) { A.artist.pick = +d.n; drawArtist(); const b = sheet.querySelector(`[data-act=pick-artist][data-n="${d.n}"]`); if (b) b.focus(); },
+    'not-artist'() { const s = A.artist.name; A.other = s; readAdd(); if (!$('a-title').value) $('a-title').value = s; $('a-title').focus(); },
     'add-list'(d, el) { A.list = d.v; el.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el)); $('a-times').hidden = d.v !== 'shazam'; $('a-tags').hidden = d.v === 'wish'; readAdd(); },
     'set-status'(d, el) { setStatus(d.id, d.v); el.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el)); if (d.v === 'new' && $('e-left')) $('e-left').value = ''; },
     'save-edit'(d) {
@@ -547,7 +616,7 @@
     'back-done'() { const { id } = S.back; acts['back-close'](); setStatus(id, 'done'); },
   };
   const forms = {
-    'add-save': saveAdd, connect,
+    'add-save': f => saveAdd(f), connect,
     'cue-add'(f) { const i = S.items.get(f.dataset.id), more = Crate.parseTimes($('e-cue').value); if (!more.length) return toast('Write times like 26:08 or 1:17:00'); setCues(i.id, Crate.merge({ cues: i.cues }, { cues: more }).cues); redraw(i.id); editSheet(i.id); },
     'back-cue'() { const { id, cue } = S.back, name = $('back-name').value.trim(); acts['back-close'](); nameCue(id, cue, name); if (name) toast('Track named'); },
     'back-time'() { const { id } = S.back, t = Crate.parseTime($('back-at').value); if (t == null) return toast('Write the time like 25:45'); acts['back-close'](); change(id, { status: 'doing', leftOff: t }); redraw(id); toast(`Saved. Play picks up at ${Crate.formatTime(t)}`); },
@@ -565,6 +634,7 @@
     if (el.id === 'sort') { S.sort = el.value; store.set('sort', S.sort); drawList(); } else if (d.act === 'wish-status') setStatus(d.id, el.value);
     else if (d.act === 'cue-name') nameCue(d.id, d.n, el.value.trim());
     else if (el.id === 'file' && el.files[0]) loadFile(el.files[0]);
+    else if (el.id === 'a-type' && A.artist && el.value !== 'Artist') { const type = el.value; acts['not-artist'](); el.value = type; } // picking another type says the same thing
   });
   let typing = 0;
   document.addEventListener('input', e => {

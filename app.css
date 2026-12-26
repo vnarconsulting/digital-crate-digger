@@ -157,6 +157,11 @@ dialog::backdrop { background: #0009; }
 .pickone button + button { border-left: 2px solid #000; }
 .pickone button[aria-pressed=true] { background: #000; color: #fff; }
 .found { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; background: var(--smoke); padding: 10px; }
+#a-fields { display: grid; gap: 16px; }
+.artist-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.artist { border: 2px solid var(--line); border-radius: 4px; background: #fff; min-height: 52px; padding: 7px 12px; text-align: left; line-height: 1.25; display: grid; }
+.artist span { font-weight: 450; font-size: 14.5px; color: var(--soft); }
+.artist[aria-pressed=true] { border-color: #000; background: var(--sun); } .artist[aria-pressed=true] span { color: #000; }
 .cue-edit { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
 .acts-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .acts-row .btn { flex: 1 1 140px; }
